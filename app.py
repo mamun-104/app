@@ -1,54 +1,39 @@
-
 import streamlit as st
 import pandas as pd
-import numpy as np
 
-# Title
-st.title("TA Allocation Assistant (Demo)")
-st.subheader("Smart Matching for Temporary Accommodation")
+st.title("TA Allocation Matching Assistant")
+st.markdown("This demo app ranks applicants based on their preferences and a new property's features.")
 
-# Step 1: Input Property Info
-st.header("Step 1: Property Information")
+st.header("Step 1: Input New Property Features")
+rent = st.number_input("Rent (£)", min_value=100, max_value=3000, value=950)
+school_distance = st.slider("Distance to School (km)", 0.0, 5.0, 0.3, step=0.1)
+accessible = st.selectbox("Wheelchair Accessible", ["Yes", "No"])
+park_distance = st.slider("Distance to Park (km)", 0.0, 5.0, 2.0, step=0.1)
 
-location = st.selectbox("Location", ["East Ham", "Stratford", "Canning Town"])
-rent = st.slider("Monthly Rent (£)", 500, 2500, 1200)
-level = st.radio("Floor Level", ["Ground", "First", "Second+", "No Preference"])
-school_nearby = st.checkbox("School Nearby Required")
-public_transport = st.checkbox("Near Public Transport")
-accessible = st.checkbox("Wheelchair Accessible")
-
-# Step 2: Load Mock Applicants
-data = {
-    "Applicant": ["A. Rahman", "S. Ali", "J. Smith"],
-    "Has Children": [True, False, True],
-    "Needs Accessibility": [False, True, False],
-    "Wants School Nearby": [True, False, True],
-    "Income (£)": [900, 1300, 1000],
-    "Prefers Ground Floor": [False, True, True],
-    "Public Transport Required": [True, True, False]
+# Normalize feature values to score (0.0 to 1.0)
+property_features = {
+    "Affordability": 1.0 if rent <= 1000 else 0.5 if rent <= 1200 else 0.0,
+    "Accessibility": 1.0 if accessible == "Yes" else 0.0,
+    "School": 1.0 if school_distance <= 1 else 0.5 if school_distance <= 2 else 0.0,
+    "Parks": 1.0 if park_distance <= 1 else 0.5 if park_distance <= 2 else 0.0
 }
-df = pd.DataFrame(data)
 
-st.header("Step 2: Applicant Pool")
+st.header("Step 2: Applicant Preferences")
+applicants = [
+    {"Name": "A. Rahman", "Affordability": 0.8, "Accessibility": 1.0, "School": 0.9, "Parks": 0.4},
+    {"Name": "S. Ali", "Affordability": 1.0, "Accessibility": 0.0, "School": 0.6, "Parks": 0.3},
+    {"Name": "J. Smith", "Affordability": 0.9, "Accessibility": 0.8, "School": 0.7, "Parks": 0.6},
+]
+
+# Calculate score = sum(weight * feature score)
+results = []
+for applicant in applicants:
+    score = sum(applicant[crit] * property_features[crit] for crit in property_features)
+    results.append({"Name": applicant["Name"], "Match Score": round(score, 2)})
+
+# Display ranked applicants
+st.header("Step 3: Ranked Applicants")
+df = pd.DataFrame(results).sort_values("Match Score", ascending=False).reset_index(drop=True)
 st.dataframe(df)
 
-# Step 3: Matching Logic
-st.header("Step 3: ML-Based Matching Score (Mock)")
-scores = []
-for idx, row in df.iterrows():
-    score = 0
-    score += 1 if row["Income (£)"] >= rent else 0
-    score += 1 if not accessible or row["Needs Accessibility"] else 0
-    score += 1 if not school_nearby or row["Wants School Nearby"] else 0
-    score += 1 if not public_transport or row["Public Transport Required"] else 0
-    score += 1 if level == "Ground" and row["Prefers Ground Floor"] else 0
-    scores.append(score)
-
-df["Match Score (1-5)"] = scores
-st.dataframe(df.sort_values("Match Score (1-5)", ascending=False))
-
-# Step 4: Recommendation
-top_match = df.loc[df["Match Score (1-5)"].idxmax()]
-st.success(f"🏠 Recommended Applicant: {top_match['Applicant']} (Score: {top_match['Match Score (1-5)']}/5)")
-
-st.caption("This is a basic prototype. SHAP explainability and model integration can be added in future versions.")
+st.success(f"Top Recommendation: {df.iloc[0]['Name']} (Score: {df.iloc[0]['Match Score']})")
